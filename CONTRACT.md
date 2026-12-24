@@ -305,6 +305,7 @@ export namespace ExportEditorial {
 - Fields are required unless marked `?`. Cyclic structures, accessors, custom prototypes, `bigint`, `undefined` values in arrays, non-finite numbers, negative zero and unsupported versions are refused.
 - Strings are valid Unicode: no NUL, no control other than tab, CR and LF, no unpaired surrogate. Source text is preserved.
 - A string in an Export model is at most 10 000 UTF-16 code units, and a title, label or name at most 512 unless a tighter limit applies. Text inside a Rich Text tree follows Rich Text's own limits instead. Both count towards the aggregate limits of §9.
+- A `decimal` is canonical decimal text of at most 100 digits, with no exponent and never negative zero. A `title` in `attribution` holds no control character.
 - Identifiers are `Token`s. Asset, document and link values follow Rich Text's own grammar.
 - Counts are safe integers, coordinates finite and sizes positive.
 - Every Rich Text tree is validated through Rich Text's `validateRichTextTree` with its own version and profile. Export never repairs a tree, parses Markdown input or accepts HTML or templates.
@@ -332,6 +333,7 @@ Fit and pagination: images fit the printable area proportionately without crop o
 | Rule | Detail |
 |---|---|
 | Size | 1–20 sheets, 1–10 000 rows and 1–256 columns each, at most 100 000 populated cells |
+| Sizes | A row or column `size` is in points |
 | Identity | Sheet, row and column ids are unique; cells are sparse, one per existing coordinate; freeze counts do not exceed dimensions |
 | Sheet names | Non-empty, ≤80 code points, unique ignoring case. A portable name has at most 31 code points, none of `: / \ ? * [ ]` and no leading or trailing apostrophe. Otherwise `sheet-rename` approval replaces bad characters with `_`, truncates and appends a unique number; `sheetNames` returns the mapping |
 | Values | Blank stays blank; text stays text even if it looks like a formula. No locale coercion, rounding or aggregation |
@@ -372,7 +374,7 @@ An empty string, array or object has an empty element pair. Text escapes `&`, `<
 | Elements | Non-text elements need a `description`, or the chart's description or the image's `alt` |
 | Shapes | Points are within the box. A line has exactly two, a path at least two, other shapes none; `strokeWidth` 0–100 pt. No path language |
 | Charts | 1–1 000 categories, 1–20 uniquely named series of that length with comparable units; a pie has one series, no gaps, non-negative values and a positive total. `null` is a gap, never zero. Bar and column axes include zero. Labels or legend and a data alternative are required; colour is never the only cue |
-| Text size | `style.fontSize` 6–200 pt; `places` 0–10, only with `decimal` |
+| Text size | `style.fontSize` 6–200 pt; `places` 0–10, only with `decimal`. A style that the format cannot express needs `format-styling` |
 | Totals | At most 5 000 objects, 100 000 path points and 100 charts |
 | Raster | At most 16 megapixels per page and 64 megapixels in total |
 
@@ -693,7 +695,35 @@ Export consumes two public contracts and depends on no consumer, so there is no 
 | Export → Reporting | `discoverFiles`, `generateFile` through Reporting's own exporter port | Reporting owns values, scope and disclosure | Without Export, CSV and JSON only |
 | Export → other source owners | `generateFile` or `renderDocument` | The calling owner | The source keeps working; the document feature is unavailable |
 
-A content editor obtains files through the content owner, never by calling Export with protected bytes. Mapping between an owner's port and Export's types belongs to that owner or its host adapter.
+A content editor obtains files through the content owner, never by calling Export with protected bytes. Mapping between an owner's port and Export's types belongs to that owner or its host adapter; Export's types do not change to match a port.
+
+### 14.1 Legacy rendering operations
+
+`renderDocument({ content, format, … })` and `generateFile({ input: { kind: 'document', content }, format, … })` give the same bytes, losses and failures for equal inputs. Their metadata differs in shape: `sourceVersion` and `sourceProfile` in the first, `inputKind`, `inputVersion` and `sourceProfile` in the second, where `digest` is always present.
+
+### 14.2 Guidance for consumer adapters
+
+This subsection is informative. Each consumer's published contract defines its port and prevails for it.
+
+| Publisher `PublisherFileGenerator` | Adapter over Export |
+|---|---|
+| `formats()` | Available `discoverFiles` entries: `workbook` as `workbook`, `visual` as `whiteboard`, with `projections` as `losses` |
+| `generate` projection | Map Publisher's `Workbook` to `ExportEditorial.Workbook`, supplying each formula's calculated value and calculation version from Publisher; map its `Whiteboard` to `Visual`, with geometry in millimetres and connectors resolved to shapes |
+| `approvedLosses` | `options.projections`; a value that is not a `ProjectionCode` for the pair is refused |
+| `signal` | `execution.cancellation` (§8) |
+| Answer | `bytes`, `metadata.mediaType`, `metadata.digest.value`; any status other than `completed` or `degraded` rejects the promise |
+
+| Reporting `ExporterPort` | Adapter over Export |
+|---|---|
+| `formats()` | Available `discoverFiles` entries whose format Reporting names, with `mime` as `mediaType` |
+| `report` | Map the result, column labels and limitations to a `dataset`, `structured`, `document`, `workbook` or `presentation` input |
+| `deadline` | `execution.limits.maxElapsedMs`, the time remaining and at most 30 000; with none remaining, do not call |
+| `allowRepresentationLoss` | When false, approve nothing. When true, approve only the projections its user was shown |
+| Call mode | Byte mode, because the port states success before the bytes are read |
+| `completed`, `degraded` | `rendered`, with `byteLength` as `size` and `digest.value` as `sha256` |
+| `rejected` | `refused` with `failure.code` |
+| `failed`, `cancelled`, `timed_out` | `failed` with `failure.code` |
+| `uncertain` | `unknown` with `failure.code` |
 
 ## 15. Compatibility and versioning
 
@@ -750,7 +780,7 @@ An implementation conforms when the following are demonstrated through the packa
 4. Every approval and refusal of §5.3; workbook names, values, dates, errors and formula subset; delimited, JSON and XML round trips; slide layouts, charts, raster settings; package names, manifest and failed child.
 5. Hostile input: cycles, accessors, forged trees, unsafe fonts and images, archive expansion, injection, traversal, metadata leakage and unsafe backend output, refused before the first chunk.
 6. Mutation after invocation, concurrent calls with equal identifiers and different bytes, cancellation at every stage, every stream misuse and single settlement.
-7. Every limit at and beyond its boundary. Over 30 warmed runs per pair, p95 ≤5 s for: a 10 000 character document with two 1 MiB images; two sheets of 500 cells with a chart; ten slides with a chart and two images; 1 000 × 10 values; 10 000 structured scalars; ten shapes and an image per page; five small package entries. Four concurrent calls stay within 1 GiB incremental peak.
+7. Every limit at and beyond its boundary. Over 30 warmed runs per pair, p95 ≤5 s for: a 10 000 character document with two 1 MiB images; two sheets of 500 cells with a chart; ten slides with a chart and two 1 MiB images; 1 000 × 10 values; 10 000 structured scalars; ten shapes and a 1 MiB image per page; five small package entries. Four concurrent calls stay within 1 GiB incremental peak.
 8. Dependency and font licences permit commercial use; no network or optional service is needed.
 
 Integrated acceptance additionally requires, for each selected consumer, real source authorisation and redaction before the call, rechecks before release, and accessible presentation of losses, progress and failures.
