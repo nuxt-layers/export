@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1",
+  "name": "@nuxt-layers/export",
+  "version": "0.0.0",
+  "classification": "technical",
+  "status": "target-contract",
+  "provides": [
+    {
+      "capability": "Export",
+      "contractVersion": "1",
+      "interfaces": [
+        "discover-formats",
+        "render-document",
+        "render-pdf",
+        "render-docx",
+        "export-errors",
+        "discover-files",
+        "generate-file"
+      ]
+    }
+  ],
+  "requires": [
+    {
+      "capability": "RichText",
+      "contractVersion": "^1",
+      "optional": false,
+      "interfaces": [
+        "safe-content-tree",
+        "validate-content-tree",
+        "validate-rich-text"
+      ],
+      "purpose": "Canonical tree format, validation of supplied trees and checking of generated Markdown."
+    },
+    {
+      "capability": "ErrorNormalisation",
+      "contractVersion": "^1",
+      "optional": false,
+      "purpose": "Catalogue shape and semantics for Export's error definitions; type-level only, no runtime import."
+    }
+  ],
+  "publicExports": ["."]
+}
