@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "profile": "conceptual",
+  "id": "export",
+  "name": "Export",
+  "description": "Generates and verifies portable documents, workbooks, slide presentations, data files, visual files and packages from authorised semantic inputs without owning source information or export jobs.",
+  "kind": "library",
+  "subtype": "stateless",
+  "classification": "technical",
+  "ownership": "none",
+  "designRecord": "docs/libraries/export/stateless-library-record.md",
+  "provides": [
+    {
+      "id": "discover-formats",
+      "type": "query",
+      "description": "Discover supported formats, profiles, capabilities, limits and selected backend availability."
+    },
+    {
+      "id": "render-document",
+      "type": "service",
+      "description": "Convert a validated authorised Rich Text tree to qualified document bytes or a provisional stream with terminal result."
+    },
+    {
+      "id": "render-pdf",
+      "type": "service",
+      "description": "Render the PDF mode of the document conversion contract."
+    },
+    {
+      "id": "render-docx",
+      "type": "service",
+      "description": "Render the DOCX mode of the document conversion contract."
+    },
+    {
+      "id": "export-errors",
+      "type": "errors",
+      "description": "Versioned source-owned Error Normalisation catalogue."
+    },
+    {
+      "id": "discover-files",
+      "type": "query",
+      "description": "Discover supported input-kind, format and profile combinations, options, projections, limits and selected backend availability."
+    },
+    {
+      "id": "generate-file",
+      "type": "service",
+      "description": "Generate verified portable file bytes or a bounded stream with terminal result from a versioned authorised semantic input."
+    }
+  ],
+  "requires": [
+    {
+      "id": "rich-text",
+      "optional": false,
+      "rationale": "Requires canonical versioned safe trees and external-tree validation; refuse incompatible input.",
+      "scope": "Rich Text-bearing modes",
+      "interface": "safe-content-tree"
+    },
+    {
+      "id": "rich-text",
+      "optional": false,
+      "rationale": "Validate every externally supplied tree through the canonical owner contract.",
+      "scope": "Rich Text input validation",
+      "interface": "validate-content-tree"
+    },
+    {
+      "id": "error-normalisation",
+      "optional": false,
+      "rationale": "Use the canonical schema-1 public catalogue type and semantics for source-owned error definitions; no runtime projection service or initialisation is required.",
+      "scope": "Error catalogue contract (design/type only)"
+    },
+    {
+      "id": "rich-text",
+      "optional": false,
+      "interface": "validate-rich-text",
+      "scope": "Markdown output validation",
+      "rationale": "Use canonical source validation for generated Markdown; refuse unsupported validation."
+    }
+  ],
+  "relationships": [
+    {
+      "target": "rich-text",
+      "type": "information-exchange",
+      "rationale": "Consume canonical versioned tree and validate through the source owner."
+    },
+    {
+      "target": "error-normalisation",
+      "type": "interface-consumption",
+      "rationale": "Conform to the designated public error catalogue contract; callers perform runtime error projection independently."
+    }
+  ],
+  "governingDecisions": [
+    "ADR-0001",
+    "ADR-0008",
+    "ADR-0011",
+    "ADR-0012",
+    "ADR-0016",
+    "ADR-0017",
+    "ADR-0018",
+    "ADR-0019",
+    "ADR-0020",
+    "ADR-0022"
+  ],
+  "unresolvedRelationships": [],
+  "implementation": [
+    "typescript"
+  ],
+  "deployment": [
+    "in-process"
+  ],
+  "presentation": "none"
+}
